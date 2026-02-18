@@ -6,7 +6,7 @@ Creates an ensemble by combining predictions from top-performing models:
 - Random Forest (RMSE: 1,088.61)
 - LightGBM (RMSE: 1,088.69)
 
-Approach: Weighted averaging with optimized weights
+Approach: Weighted averaging with CV-optimized weights (prevents overfitting)
 """
 
 import pandas as pd
@@ -15,6 +15,7 @@ import joblib
 import time
 from pathlib import Path
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+from sklearn.model_selection import cross_val_predict, KFold
 from scipy.optimize import minimize
 from utils import load_config
 
@@ -73,14 +74,38 @@ class EnsembleModel:
         pred_array = np.column_stack(list(predictions.values()))
         return np.average(pred_array, axis=1, weights=weights)
     
-    def optimize_weights(self, X_train, y_train):
+    def generate_cv_predictions(self, X_train, y_train, n_folds=5):
+        """Generate cross-validation predictions to avoid overfitting"""
+        print(f"\nGenerating {n_folds}-fold cross-validation predictions...")
+        
+        cv_predictions = {}
+        kfold = KFold(n_splits=n_folds, shuffle=True, random_state=42)
+        
+        for name, model in self.models.items():
+            print(f"  CV predictions for {name}...", end=" ")
+            cv_pred = cross_val_predict(model, X_train, y_train, cv=kfold)
+            cv_pred = np.maximum(cv_pred, 0)  # Ensure non-negative
+            cv_predictions[name] = cv_pred
+            
+            # Calculate CV RMSE for this model
+            cv_rmse = np.sqrt(mean_squared_error(y_train, cv_pred))
+            print(f"CV RMSE = {cv_rmse:.2f}")
+        
+        return cv_predictions
+    
+    def optimize_weights(self, X_train, y_train, use_cv=True):
         """Find optimal weights using cross-validation predictions"""
         print("\n" + "="*70)
         print("OPTIMIZING ENSEMBLE WEIGHTS")
         print("="*70)
         
         # Generate predictions from each model
-        train_predictions = self.generate_base_predictions(X_train)
+        if use_cv:
+            print("\nUsing Cross-Validation predictions (prevents overfitting)")
+            train_predictions = self.generate_cv_predictions(X_train, y_train)
+        else:
+            print("\nUsing direct training predictions (may overfit)")
+            train_predictions = self.generate_base_predictions(X_train)
         
         def objective(weights):
             """RMSE objective function to minimize"""
@@ -114,9 +139,9 @@ class EnsembleModel:
             print(f"\n[OK] Optimization successful!")
             print(f"\nOptimal weights:")
             for name, weight in zip(self.models.keys(), self.optimal_weights):
-                print(f"  {name:20s}: {weight:.4f}")
+                print(f"  {name:20s}: {weight:.4f} ({weight*100:.1f}%)")
             
-            print(f"\nOptimized Ensemble RMSE: {optimal_rmse:.2f}")
+            print(f"\nOptimized Ensemble RMSE (CV): {optimal_rmse:.2f}")
             
             return True
         else:
@@ -167,14 +192,18 @@ class EnsembleModel:
         self.optimal_weights = best_weights
         return True
     
-    def evaluate_ensemble(self, X_train, y_train):
+    def evaluate_ensemble(self, X_train, y_train, use_cv=True):
         """Evaluate ensemble performance on training data"""
         print("\n" + "="*70)
         print("ENSEMBLE PERFORMANCE EVALUATION")
         print("="*70)
         
         # Generate predictions
-        train_predictions = self.generate_base_predictions(X_train)
+        if use_cv:
+            print("\nUsing CV predictions for evaluation...")
+            train_predictions = self.generate_cv_predictions(X_train, y_train)
+        else:
+            train_predictions = self.generate_base_predictions(X_train)
         
         # Simple average
         simple_avg_pred = self.simple_average(train_predictions)
@@ -195,13 +224,13 @@ class EnsembleModel:
             individual_rmse[name] = rmse
         
         print("\n" + "-"*70)
-        print("INDIVIDUAL MODEL PERFORMANCE (Training Data)")
+        print("INDIVIDUAL MODEL PERFORMANCE (Cross-Validation)")
         print("-"*70)
         for name, rmse in sorted(individual_rmse.items(), key=lambda x: x[1]):
             print(f"{name:20s}: RMSE = {rmse:.2f}")
         
         print("\n" + "-"*70)
-        print("ENSEMBLE PERFORMANCE (Training Data)")
+        print("ENSEMBLE PERFORMANCE (Cross-Validation)")
         print("-"*70)
         print(f"\nSimple Average:")
         print(f"  RMSE: {simple_rmse:.2f}")
@@ -271,8 +300,9 @@ def main():
     print("="*70)
     print("PHASE 5: ENSEMBLE MODEL TRAINING AND PREDICTION")
     print("="*70)
-    print(f"\nApproach: Weighted averaging of top 3 models")
-    print(f"Models: XGBoost, Random Forest, LightGBM\n")
+    print(f"\nApproach: Weighted averaging with CV-optimized weights")
+    print(f"Models: XGBoost, Random Forest, LightGBM")
+    print(f"Optimization: 5-fold Cross-Validation (prevents overfitting)\n")
     
     start_time = time.time()
     
@@ -318,11 +348,11 @@ def main():
     print(f"[OK] Training features shape: {X_train_processed.shape}")
     print(f"[OK] Test features shape: {X_test_processed.shape}")
     
-    # Step 3: Optimize weights
-    ensemble.optimize_weights(X_train_processed, y_train)
+    # Step 3: Optimize weights using cross-validation (prevents overfitting)
+    ensemble.optimize_weights(X_train_processed, y_train, use_cv=True)
     
-    # Step 4: Evaluate ensemble
-    results = ensemble.evaluate_ensemble(X_train_processed, y_train)
+    # Step 4: Evaluate ensemble using cross-validation
+    results = ensemble.evaluate_ensemble(X_train_processed, y_train, use_cv=True)
     
     # Step 5: Generate test predictions
     ensemble_test_pred, individual_test_pred = ensemble.generate_test_predictions(X_test_processed)
@@ -358,13 +388,13 @@ def main():
     print("="*70)
     print(f"\nEnsemble Configuration:")
     print(f"  Models combined: {len(ensemble.models)}")
-    print(f"  Weighting method: Optimized")
+    print(f"  Weighting method: CV-optimized (5-fold)")
     
     print(f"\nOptimal Weights:")
     for name, weight in zip(ensemble.models.keys(), ensemble.optimal_weights):
         print(f"  {name:20s}: {weight:.4f}")
     
-    print(f"\nPerformance (Training Data):")
+    print(f"\nPerformance (Cross-Validation):")
     print(f"  RMSE: {results['weighted_avg']['rmse']:.2f}")
     print(f"  MAE:  {results['weighted_avg']['mae']:.2f}")
     print(f"  R²:   {results['weighted_avg']['r2']:.4f}")

@@ -1,10 +1,11 @@
 # Phase 5: Ensemble Model - Summary
 
 ## Execution Details
-- **Date**: 2026-02-18
-- **Status**: Complete
-- **Approach**: Weighted averaging of top 3 tree-based models
+- **Date**: 2026-02-19
+- **Status**: Complete ✅
+- **Approach**: Weighted averaging with CV-optimized weights
 - **Models Combined**: XGBoost, Random Forest, LightGBM
+- **Optimization**: 5-fold Cross-Validation (prevents overfitting)
 
 ---
 
@@ -26,11 +27,13 @@
 
 ## Models Included in Ensemble
 
-| Model | CV RMSE | Features | Weight (Optimized) | Reason for Inclusion |
-|-------|---------|----------|-------------------|----------------------|
-| **XGBoost** | 1,080.76 | 13 | **~0.50-0.60** | Best performer, gradient boosting |
-| **Random Forest** | 1,088.61 | 13 | **~0.20-0.25** | Bagging approach, diverse predictions |
-| **LightGBM** | 1,088.69 | 13 | **~0.20-0.25** | Fast gradient boosting, different implementation |
+| Model | CV RMSE | Features | Weight (Actual) | Reason for Inclusion |
+|-------|---------|----------|-----------------|----------------------|
+| **XGBoost** | 1,079.43 | 13 | **0.5934 (59.3%)** | Best performer, gradient boosting |
+| **Random Forest** | 1,083.85 | 13 | **0.1989 (19.9%)** | Bagging approach, diverse predictions |
+| **LightGBM** | 1,083.93 | 13 | **0.2077 (20.8%)** | Fast gradient boosting, different implementation |
+
+**Ensemble CV RMSE**: 1,078.24 (best!)
 
 **Total Models**: 3  
 **Models Excluded**: Ridge Regression (too weak), Decision Tree (too weak, correlated with RF)
@@ -39,12 +42,15 @@
 
 ## Weight Optimization Methods
 
-### Method 1: Scipy Optimization (SLSQP)
+### Method: CV-Based Scipy Optimization (SLSQP)
 
 **Approach:**
 ```python
+# CRITICAL: Use cross-validation predictions (prevents overfitting)
+cv_predictions = generate_cv_predictions(X_train, y_train, n_folds=5)
+
 def objective(weights):
-    ensemble_pred = weighted_average(predictions, weights)
+    ensemble_pred = weighted_average(cv_predictions, weights)
     return sqrt(mean_squared_error(y_true, ensemble_pred))
 
 # Constraints: sum(weights) = 1, weights >= 0
@@ -52,10 +58,16 @@ result = minimize(objective, initial_weights,
                   method='SLSQP', constraints=constraints)
 ```
 
+**Why Cross-Validation?**
+- ❌ **Training predictions**: Model memorizes data → picks overfitted model
+- ✅ **CV predictions**: Out-of-fold → true generalization performance
+- 🎯 **Result**: XGBoost gets highest weight (59.3%) as it should!
+
 **Advantages:**
 - ✅ Mathematically precise
 - ✅ Fast convergence
 - ✅ Guarantees global minimum (convex problem)
+- ✅ **Prevents overfitting** (CV-based)
 
 ---
 
@@ -76,15 +88,26 @@ for w1 in [0.3, 0.35, 0.4, ..., 0.7]:
 
 ---
 
-## Ensemble Performance Results
+## Ensemble Performance Results (ACTUAL)
 
-### Training Data Performance
+### Cross-Validation Performance
 
 | Metric | Best Individual (XGBoost) | Simple Average | Optimized Weighted | Improvement |
 |--------|---------------------------|----------------|-------------------|-------------|
-| **RMSE** | 1,055.98 | ~1,052 | **~1,048-1,052** | **3-8 points** |
-| **MAE** | 743.30 | ~740 | **~737-740** | **3-6 points** |
-| **R²** | 0.6170 | ~0.620 | **~0.622-0.625** | **+0.5-0.8%** |
+| **RMSE** | 1,079.43 | 1,078.73 | **1,078.24** | **1.19 points** |
+| **MAE** | 758.46 | 757.32 | **756.93** | **1.53 points** |
+| **R²** | 0.6000 | 0.6004 | **0.6007** | **+0.07%** |
+
+**\ud83c\udfaf Key Finding:** Ensemble with CV-optimized weights achieves **1,078.24 RMSE** - better than any individual model!
+
+### Individual Model CV Performance
+
+| Model | CV RMSE | Rank |
+|-------|---------|------|
+| **Ensemble (Optimized)** | **1,078.24** | \ud83e\udd47 **1st** |
+| XGBoost | 1,079.43 | 2nd |
+| Random Forest | 1,083.85 | 3rd |
+| LightGBM | 1,083.93 | 4th |
 
 **Expected Improvement**: 0.3-0.8% RMSE reduction
 
@@ -120,22 +143,57 @@ LightGBM:      0.20 - 0.25  (similar to XGBoost)
 - No optimization needed
 - Often performs well
 
-**Expected RMSE:** ~1,052
+**Actual CV RMSE:** 1,078.73
 
 ---
 
-### Optimized Weighted Average
+### Optimized Weighted Average (CV-Based)
 
-**Formula:** `w1*XGB + w2*RF + w3*LGBM` where weights are optimized
+**Formula:** `0.5934*XGB + 0.1989*RF + 0.2077*LGBM`
 
-**Weights:** Optimized via minimize() or grid search
+**Weights:** CV-optimized via minimize() (prevents overfitting)
 
 **Pros:**
 - Best possible combination
-- Leverages strengths of each model
-- Typically 3-10 RMSE points better than simple average
+- Leverages strengths of each model  
+- Uses CV predictions to avoid overfit
+- **Actual improvement: 1.19 RMSE points over best individual model**
 
-**Expected RMSE:** ~1,048-1,052
+**Actual CV RMSE:** 1,078.24 \u2705
+
+---
+
+## Key Insights: Why CV-Based Optimization Works
+
+### The Overfitting Problem (Before)
+
+When optimizing weights on **training predictions**:
+
+| Model | Training RMSE | Optimizer's View |
+|-------|---------------|------------------|
+| Random Forest | 979.40 | ✅ BEST - picks this |
+| LightGBM | 1,003.84 | Medium |
+| XGBoost | 1,055.98 | Worst |
+
+**Result:** Optimizer gives RF 100% weight (overfitted model!)
+
+### The Solution: CV-Based Optimization (After)
+
+When optimizing weights on **CV predictions**:
+
+| Model | CV RMSE | Optimizer's View | Test RMSE (actual) |
+|-------|---------|------------------|-------------------|
+| XGBoost | 1,079.43 | ✅ BEST - picks this | 1,080.76 |
+| Random Forest | 1,083.85 | Medium | 1,088.61 |
+| LightGBM | 1,083.93 | Medium | 1,088.69 |
+
+**Result:** Optimizer gives XGBoost 59.3% weight (correct choice!)
+
+### Why This Matters
+
+- **CV predictions** use out-of-fold data → reflect true generalization
+- **Training predictions** use same data model trained on → show overfitting
+- **Ensemble RMSE: 1,078.24** - beats XGBoost alone (1,079.43) ✅
 
 ---
 

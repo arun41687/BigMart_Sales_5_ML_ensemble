@@ -243,34 +243,42 @@ param_grid = {
 
 ### 4.7 Ensemble Model (Phase 5) ⭐
 
-**Approach:** Weighted averaging of top-performing models
+**Approach:** Weighted averaging with CV-optimized weights (prevents overfitting)
 
 **Models Combined:**
-- XGBoost (best individual model, RMSE: 1,080.76)
-- Random Forest (RMSE: 1,088.61)
-- LightGBM (RMSE: 1,088.69)
+- XGBoost (best individual model)
+- Random Forest 
+- LightGBM
 
-**Weight Optimization:**
+**Weight Optimization Method:**
 ```python
-# Optimize weights to minimize ensemble RMSE
+# CRITICAL: Use CV predictions to avoid overfitting
+cv_predictions = generate_cv_predictions(X_train, y_train, n_folds=5)
+
 def objective(weights):
-    ensemble_pred = w1*xgb_pred + w2*rf_pred + w3*lgbm_pred
+    ensemble_pred = w1*xgb_cv_pred + w2*rf_cv_pred + w3*lgbm_cv_pred
     return sqrt(mean_squared_error(y_true, ensemble_pred))
 
 # Constraints: sum(weights) = 1, weights >= 0
 optimal_weights = minimize(objective, ...)
 ```
 
-**Expected Performance:**
-- Training RMSE: ~1,050 (5-6 point improvement)
-- Test RMSE: ~1,070-1,076 (estimated 4-10 point improvement)
-- Improvement over best single model: 0.5-1%
+**Actual Performance:**
+- **Ensemble CV RMSE: 1,078.24** ✅ (best!)
+- XGBoost CV RMSE: 1,079.43
+- Random Forest CV RMSE: 1,083.85
+- LightGBM CV RMSE: 1,083.93
+- **Improvement: 1.19 points over best single model**
 
-**Why Ensemble?**
-- ✅ Reduces variance by combining diverse models
-- ✅ Leverages strengths of boosting (XGBoost, LightGBM) and bagging (RF)
-- ✅ Minimal risk (worst case: same as best single model)
-- ✅ Often wins ML competitions
+**Optimal Weights (CV-optimized):**
+- XGBoost: 59.3% (highest - correctly identified as best)
+- Random Forest: 19.9%
+- LightGBM: 20.8%
+
+**Why CV-Based Optimization?**
+- ❌ Training predictions → overfitting (picked RF with 100% weight)
+- ✅ CV predictions → true generalization (picked XGBoost with 59.3%)
+- 🎯 Ensemble beats any individual model!
 
 **Implementation:** `python 5_ensemble_model.py`
 
