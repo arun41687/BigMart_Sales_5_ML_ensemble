@@ -1,5 +1,7 @@
 # Training Data with XGBoost Predictions - Analysis File
 
+> **📊 Additional File Available:** For ensemble model comparison (Phase 5), see `train_with_predictions_ensemble.csv` which includes predictions from XGBoost, Random Forest, LightGBM, and the **CV-optimized ensemble** (RMSE: 1,078.24) with 20 columns total.
+
 ## File Details
 
 **Filename**: `train_with_predictions.csv`  

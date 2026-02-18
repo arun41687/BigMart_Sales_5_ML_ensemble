@@ -41,19 +41,38 @@ python 3_model_training.py
 
 # Phase 4: Generate Predictions (~20s)
 python 4_generate_predictions.py
+
+# Phase 5: Ensemble Model with CV Optimization (~55s) ⭐
+python 5_ensemble_model.py
 ```
 
-**Total Time**: ~11 minutes
+**Total Time**: ~12 minutes  
+**Best Output**: `submission_ensemble.csv` (RMSE: 1,078.24 CV)
 
 ---
 
 ### Option 2: Run Only Prediction (If Models Already Trained)
 ```bash
 # Assumes models/ directory exists with trained models
+
+# XGBoost predictions
 python 4_generate_predictions.py
+
+# OR Ensemble predictions (recommended - best performance)
+python 5_ensemble_model.py
 ```
 
-**Output**: `submission.csv` (ready for submission)
+**Output**: 
+- `submission.csv` (XGBoost - RMSE: ~1,080.76)
+- `submission_ensemble.csv` (Ensemble - RMSE: ~1,078.24) ⭐ **BEST**
+
+### Option 3: Generate Training Comparison File
+```bash
+# Creates 3-way comparison: Actual vs XGBoost vs Ensemble
+python generate_ensemble_training_predictions.py
+```
+
+**Output**: `train_with_predictions_ensemble.csv` (8,523 rows with error analysis)
 
 ---
 
@@ -71,23 +90,28 @@ ML/
 │   ├── 1_data_preprocessing.py     # Phase 1
 │   ├── 2_exploratory_analysis.py   # Phase 2
 │   ├── 3_model_training.py         # Phase 3
-│   └── 4_generate_predictions.py   # Phase 4
+│   ├── 4_generate_predictions.py   # Phase 4
+│   ├── 5_ensemble_model.py ⭐      # Phase 5 (CV-optimized)
+│   └── generate_ensemble_training_predictions.py
 │
 ├── Configuration
 │   ├── config.json                 # Centralized hyperparameters
 │   └── requirements.txt
 │
 ├── Output (Generated)
-│   ├── submission.csv ⭐           # FINAL OUTPUT
+│   ├── submission.csv              # XGBoost predictions
+│   ├── submission_ensemble.csv ⭐  # BEST OUTPUT (Ensemble)
+│   ├── train_with_predictions_ensemble.csv  # 3-way comparison
 │   ├── processed_*.csv             # Processed data
 │   ├── models/*.pkl                # Trained models
-│   ├── results/*.csv               # Model results
-│   └── plots/*.png                 # Visualizations
+│   ├── results/*.csv               # Model results + ensemble weights
+│   └── plots/*.png                 # Visualizations (11 total)
 │
 └── Documentation
     ├── README.md
-    ├── PHASE1-4_SUMMARY.md
+    ├── PHASE1-5_SUMMARY.md ⭐
     ├── PROJECT_COMPLETE.md
+    ├── ENSEMBLE_NOTEBOOK_ADDITION.md
     └── HYPERPARAMETER_TUNING_ANALYSIS.md
 ```
 
@@ -192,10 +216,42 @@ ML/
 7. Visualize prediction distribution
 
 **Output**:
-- `submission.csv` ⭐ **FINAL OUTPUT**
+- `submission.csv` (XGBoost predictions)
 - `results/feature_importance.csv`
 - `plots/09_feature_importance.png`
 - `plots/10_prediction_analysis.png`
+
+---
+
+### Phase 5: Ensemble Model (CV-Optimized) ⭐
+**Script**: `5_ensemble_model.py`  
+**Duration**: ~55 seconds
+
+**Processing**:
+1. Load 3 trained models (XGBoost, Random Forest, LightGBM)
+2. Generate 5-fold CV predictions (prevents overfitting)
+3. Optimize ensemble weights using scipy.minimize
+4. Evaluate ensemble vs individual models
+5. Generate test predictions with optimal weights
+6. Create ensemble submission file
+7. Save optimal weights configuration
+
+**Key Innovation**: Uses **CV predictions** instead of training predictions to optimize weights, which correctly identifies XGBoost as the strongest model (59.3% weight) and avoids selecting overfitted models.
+
+**Output**:
+- `submission_ensemble.csv` ⭐ **BEST OUTPUT** (CV RMSE: 1,078.24)
+- `results/ensemble_weights.csv` (optimal weight configuration)
+- `plots/11_ensemble_comparison.png`
+
+**Performance**:
+- Ensemble CV RMSE: **1,078.24** (best!)
+- XGBoost CV RMSE: 1,079.43
+- Improvement: 1.19 points (0.11%)
+
+**Optimal Weights**:
+- XGBoost: 59.3% (highest - correctly identified)
+- Random Forest: 19.9%
+- LightGBM: 20.8%
 
 ---
 

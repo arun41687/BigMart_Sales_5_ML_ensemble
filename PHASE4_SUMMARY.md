@@ -391,3 +391,13 @@ Predicted Sales: 2,566.90
 **Ready for Submission**: ✅ Yes  
 **Submission File**: submission.csv (5,681 predictions)  
 **Expected Leaderboard RMSE**: ~1,050-1,110
+
+---
+
+## 📈 Phase 5 Available
+
+> **🏆 Better Performance Achieved!** Phase 5 implements a **CV-optimized weighted ensemble** of XGBoost, Random Forest, and LightGBM achieving **RMSE 1,078.24** - an improvement of 1.19 points over XGBoost alone.
+> 
+> **Recommended Submission**: `submission_ensemble.csv`
+> 
+> 📄 See [PHASE5_SUMMARY.md](PHASE5_SUMMARY.md) for complete ensemble details and performance analysis.

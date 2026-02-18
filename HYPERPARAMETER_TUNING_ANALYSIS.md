@@ -1,5 +1,7 @@
 # Hyperparameter Tuning Analysis - Phase 3
 
+> **🚀 Phase 5 Update:** The tuned XGBoost, Random Forest, and LightGBM models from this phase are now combined in a **CV-optimized weighted ensemble** achieving **RMSE 1,078.24** - better than any individual model. See [PHASE5_SUMMARY.md](PHASE5_SUMMARY.md) for details.
+
 ## Question 1: Were Hyperparameters Optimized for EACH ML Algorithm?
 
 ### ✅ YES - All 5 trained models had hyperparameter optimization

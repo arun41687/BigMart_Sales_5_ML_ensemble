@@ -1,5 +1,7 @@
 # Ensemble Model - Jupyter Notebook Addition
 
+> **⚠️ Note:** This document served as planning reference for Phase 5 notebook addition. The **actual implementation in `Sales_Prediction_Complete.ipynb` now includes 15 cells with CV-optimization** achieving **RMSE 1,078.24**. The cells below represent an earlier simpler approach for reference only.
+
 ## Instructions
 
 Add these cells to the end of `Sales_Prediction_Complete.ipynb` (after the Phase 4 summary cell).
