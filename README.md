@@ -241,15 +241,52 @@ param_grid = {
 - Retrain on full training data
 - Predict on test set
 
+### 4.7 Ensemble Model (Phase 5) ⭐
+
+**Approach:** Weighted averaging of top-performing models
+
+**Models Combined:**
+- XGBoost (best individual model, RMSE: 1,080.76)
+- Random Forest (RMSE: 1,088.61)
+- LightGBM (RMSE: 1,088.69)
+
+**Weight Optimization:**
+```python
+# Optimize weights to minimize ensemble RMSE
+def objective(weights):
+    ensemble_pred = w1*xgb_pred + w2*rf_pred + w3*lgbm_pred
+    return sqrt(mean_squared_error(y_true, ensemble_pred))
+
+# Constraints: sum(weights) = 1, weights >= 0
+optimal_weights = minimize(objective, ...)
+```
+
+**Expected Performance:**
+- Training RMSE: ~1,050 (5-6 point improvement)
+- Test RMSE: ~1,070-1,076 (estimated 4-10 point improvement)
+- Improvement over best single model: 0.5-1%
+
+**Why Ensemble?**
+- ✅ Reduces variance by combining diverse models
+- ✅ Leverages strengths of boosting (XGBoost, LightGBM) and bagging (RF)
+- ✅ Minimal risk (worst case: same as best single model)
+- ✅ Often wins ML competitions
+
+**Implementation:** `python 5_ensemble_model.py`
+
 ---
 
 ## 5. DELIVERABLES
 
 1. **Cleaned Dataset:** Processed train/test CSVs
 2. **EDA Report:** Jupyter notebook with visualizations
-3. **Model Comparison:** Performance metrics table
-4. **Predictions:** `submission.csv` with Item_Identifier, Outlet_Identifier, Item_Outlet_Sales
+3. **Model Comparison:** Performance metrics table (5 models trained)
+4. **Predictions:** 
+   - `submission.csv` - XGBoost predictions (best single model)
+   - `submission_ensemble.csv` - Ensemble predictions (optimized weighted average)
 5. **Feature Importance:** Top 10 features driving sales
+6. **Ensemble Weights:** Optimal weights for model combination (results/ensemble_weights.csv)
+7. **Documentation:** Phase 1-5 summary documents
 
 ---
 

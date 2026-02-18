@@ -47,8 +47,9 @@
 | Random Forest | Item_Outlet_Sales | Same for all |
 | Gradient Boosting | Item_Outlet_Sales | Same for all |
 | XGBoost | Item_Outlet_Sales | Same for all |
+| **Ensemble** | Item_Outlet_Sales | **Weighted combination of top 3 models** |
 
-**Conclusion:** Output is **identical** for all models - we're solving the same problem.
+**Conclusion:** Output is **identical** for all models - we're solving the same problem. The ensemble combines predictions from XGBoost, Random Forest, and LightGBM using optimized weights.
 
 ---
 

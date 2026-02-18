@@ -1,0 +1,4 @@
+Model,Weight
+XGBoost,0.0
+Random Forest,1.0
+LightGBM,4.942990461387353e-12
